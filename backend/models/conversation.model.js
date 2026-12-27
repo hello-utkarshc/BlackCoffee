@@ -1,19 +1,29 @@
-import mongoose, { mongo } from "mongoose";
 
-const conversationSchema=new mongoose.Schema({
-    partcipants:[
-        {
-            type:mongoose.Schema.Types.ObjectId,
-            ref:"User"
-        }
-    ],
-messages:[{
-    type:mongoose.Schema.Types.ObjectId,
-    ref:"Message"
+import mongoose from "mongoose";
+
+const conversationSchema = new mongoose.Schema({
+  partcipants: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User"
     }
-]
-},{timestamps:true})
+  ],
 
-const Conversation=mongoose.model("Conversation",conversationSchema)
+  messages: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Message"
+    }
+  ],
 
-export default Conversation
+  unreadCounts: {
+    type: Map,
+    of: Number,
+    default: {}
+  }
+
+}, { timestamps: true });
+
+const Conversation = mongoose.model("Conversation", conversationSchema);
+
+export default Conversation;

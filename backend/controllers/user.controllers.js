@@ -1,3 +1,4 @@
+import Conversation from "../models/conversation.model.js"
 import uploadOnCloudinary from "../config/cloudinary.js"
 import User from "../models/user.model.js"
 
@@ -23,7 +24,7 @@ export const editProfile=async (req,res)=>{
         }
         let user=await User.findByIdAndUpdate(req.userId,{
            name,
-           image 
+           image
         },{new:true})
 
         if(!user){
@@ -36,16 +37,44 @@ export const editProfile=async (req,res)=>{
     }
 }
 
-export const getOtherUsers=async (req,res)=>{
+
+export const getOtherUsers = async (req, res) => {
     try {
-        let users=await User.find({
-            _id:{$ne:req.userId}
-        }).select("-password")
-        return res.status(200).json(users)
+        let users = await User.find({
+            _id: { $ne: req.userId }
+        }).select("-password");
+
+        let conversations = await Conversation.find({
+            partcipants: req.userId
+        });
+
+        let usersWithUnreadCount = users.map(user => {
+            let conversation = conversations.find(conv =>
+                conv.partcipants.some(
+                    participant =>
+                        String(participant) === String(user._id)
+                )
+            );
+
+            let unreadCount = conversation
+                ? conversation.unreadCounts.get(String(req.userId)) || 0
+                : 0;
+
+            return {
+                ...user.toObject(),
+                unreadCount
+            };
+        });
+
+        return res.status(200).json(usersWithUnreadCount);
+
     } catch (error) {
-        return res.status(500).json({message:`get other users error ${error}`})
+        return res.status(500).json({
+            message: `get other users error ${error}`
+        });
     }
-}
+};
+
 
 export const search =async (req,res)=>{
     try {

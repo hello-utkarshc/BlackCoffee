@@ -1,27 +1,55 @@
+
 import React, { useEffect, useRef } from 'react'
 import dp from "../assets/dp.webp"
 import { useSelector } from 'react-redux'
-function ReceiverMessage({image,message}) {
-  let scroll=useRef()
-  let {selectedUser}=useSelector(state=>state.user)
-  useEffect(()=>{
-    scroll?.current.scrollIntoView({behavior:"smooth"})
-  },[message,image])
-  
-  const handleImageScroll=()=>{
-    scroll?.current.scrollIntoView({behavior:"smooth"})
-  }
+
+function ReceiverMessage({ image, message, createdAt, showAvatar = true }) {
+  const scroll = useRef()
+  const { selectedUser } = useSelector(state => state.user)
+
+  const formattedTime = createdAt
+    ? new Date(createdAt).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : ''
+
+  useEffect(() => {
+    scroll.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+  }, [message, image])
+
   return (
-    <div className='flex items-start gap-[10px]' >
-           <div className='w-[40px] h-[40px] rounded-full overflow-hidden flex justify-center items-center bg-white cursor-pointer shadow-gray-500 shadow-lg ' >
-         <img src={selectedUser.image || dp} alt="" className='h-[100%]'/>
-         </div>
-          <div ref={scroll} className='w-fit max-w-[500px] px-[20px] py-[10px]  bg-[rgb(23,151,194)] text-white text-[19px] rounded-tl-none rounded-2xl relative left-0  shadow-gray-400 shadow-lg gap-[10px] flex flex-col'>
-        {image &&  <img src={image} alt="" className='w-[150px] rounded-lg' onLoad={handleImageScroll}/>}
-       {message && <span >{message}</span>}
-       </div>
-     
-        </div>
+    <div className="flex items-end justify-start gap-2 w-full">
+      {showAvatar && (
+        <img
+          src={selectedUser?.image || dp}
+          alt={selectedUser?.name || "User"}
+          className="w-8 h-8 rounded-full object-cover shrink-0 border border-[#ffffff18]"
+        />
+      )}
+
+      <div
+        ref={scroll}
+        className="w-fit max-w-[75%] sm:max-w-[65%] px-4 py-3 bg-[#24201c] border border-[#ffffff0d] text-[#eee5dc] text-sm sm:text-[15px] leading-relaxed rounded-2xl rounded-bl-sm shadow-[0_5px_20px_rgba(0,0,0,0.16)] flex flex-col gap-2 break-words"
+      >
+        {image && (
+          <img
+            src={image}
+            alt="Shared attachment"
+            className="max-w-full max-h-[280px] object-cover rounded-xl"
+            onLoad={() => scroll.current?.scrollIntoView({ behavior: "smooth", block: "end" })}
+          />
+        )}
+
+        {message && <span className="whitespace-pre-wrap">{message}</span>}
+
+        {formattedTime && (
+          <span className="text-[10px] text-[#a69a8d] text-right leading-none">
+            {formattedTime}
+          </span>
+        )}
+      </div>
+    </div>
   )
 }
 

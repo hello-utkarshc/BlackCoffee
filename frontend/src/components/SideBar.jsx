@@ -1,119 +1,418 @@
+
 import React, { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import dp from "../assets/dp.webp"
-import { IoIosSearch } from "react-icons/io";
-import { RxCross2 } from "react-icons/rx";
-import { BiLogOutCircle } from "react-icons/bi";
-import { serverUrl } from '../main';
-import axios from 'axios';
-import { setOtherUsers, setSearchData, setSelectedUser, setUserData } from '../redux/userSlice';
-import { useNavigate } from 'react-router-dom';
+import { IoIosSearch } from "react-icons/io"
+import { RxCross2 } from "react-icons/rx"
+import { BiLogOutCircle } from "react-icons/bi"
+import { serverUrl } from '../main'
+import axios from 'axios'
+import {
+  setOtherUsers,
+  setSearchData,
+  setSelectedUser,
+  setUserData,
+  updateUnreadCount
+} from '../redux/userSlice'
+import { useNavigate } from 'react-router-dom'
+
 function SideBar() {
-    let {userData,otherUsers,selectedUser,onlineUsers,searchData} = useSelector(state=>state.user)
-    let [search,setSearch]=useState(false)
-    let [input,setInput]=useState("")
-let dispatch=useDispatch()
-let navigate=useNavigate()
-    const handleLogOut=async ()=>{
-        try {
-            let result =await axios.get(`${serverUrl}/api/auth/logout`,{withCredentials:true})
-dispatch(setUserData(null))
-dispatch(setOtherUsers(null))
-navigate("/login")
-        } catch (error) {
-            console.log(error)
-        }
+  const {
+    userData,
+    otherUsers,
+    selectedUser,
+    onlineUsers,
+    searchData,
+    socket
+  } = useSelector(state => state.user)
+
+  const [input, setInput] = useState('')
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+
+  // LOGOUT
+  const handleLogOut = async () => {
+    try {
+      await axios.get(`${serverUrl}/api/auth/logout`, {
+        withCredentials: true
+      })
+
+      dispatch(setUserData(null))
+      dispatch(setOtherUsers(null))
+      dispatch(setSelectedUser(null))
+
+      navigate("/login")
+    } catch (error) {
+      console.log(error)
+    }
+  }
+
+  // SEARCH USERS
+  const handleSearch = async () => {
+    try {
+      const result = await axios.get(
+        `${serverUrl}/api/user/search?query=${encodeURIComponent(input)}`,
+        { withCredentials: true }
+      )
+
+      dispatch(setSearchData(result.data))
+    } catch (error) {
+      console.log(error)
+    }
+  }
+
+  useEffect(() => {
+    if (!input.trim()) {
+      dispatch(setSearchData([]))
+      return
     }
 
-    const handlesearch=async ()=>{
-        try {
-            let result =await axios.get(`${serverUrl}/api/user/search?query=${input}`,{withCredentials:true})
-            dispatch(setSearchData(result.data))
-           
+    const timer = setTimeout(() => {
+      handleSearch()
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [input])
+
+  // SELECT CONVERSATION
+  const selectUser = (user) => {
+    dispatch(setSelectedUser(user))
+
+    dispatch(updateUnreadCount({
+      userId: user._id,
+      count: 0
+    }))
+
+    setInput('')
+    dispatch(setSearchData([]))
+  }
+
+  // HANDLE INCOMING MESSAGES AND RECEIPTS
+  useEffect(() => {
+    if (!socket) return
+
+    const handleIncomingMessage = async (message) => {
+      const senderId = String(message.sender)
+      const selectedUserId = String(selectedUser?._id || '')
+
+      const isChatOpen = senderId === selectedUserId
+
+      try {
+        if (isChatOpen) {
+          // Chat is open: mark incoming messages as read.
+          await axios.patch(
+            `${serverUrl}/api/message/read/${senderId}`,
+            {},
+            { withCredentials: true }
+          )
+
+          dispatch(updateUnreadCount({
+            userId: senderId,
+            count: 0
+          }))
+        } else {
+          // Chat is closed: message has reached this user's device.
+          await axios.patch(
+            `${serverUrl}/api/message/delivered/${senderId}`,
+            {},
+            { withCredentials: true }
+          )
+
+          const sender = otherUsers?.find(
+            user => String(user._id) === senderId
+          )
+
+          if (sender) {
+            dispatch(updateUnreadCount({
+              userId: senderId,
+              count: (sender.unreadCount || 0) + 1
+            }))
+          }
         }
-        catch(error){
-console.log(error)
-        }
+      } catch (error) {
+        console.error("Message acknowledgement error:", error)
+      }
     }
 
-    useEffect(()=>{
-        if(input){
-            handlesearch()
-        }
+    socket.on("newMessage", handleIncomingMessage)
 
-    },[input])
+    return () => {
+      socket.off("newMessage", handleIncomingMessage)
+    }
+  }, [socket, selectedUser?._id, otherUsers, dispatch])
+
+  // ONLINE USERS
+  const onlineList = otherUsers?.filter(user =>
+    onlineUsers?.includes(user._id)
+  ) || []
+
   return (
-    <div className={`lg:w-[30%] w-full h-full overflow-hidden lg:block bg-slate-200  relative ${!selectedUser?"block":"hidden"}`}>
-        <div className='w-[60px] h-[60px] mt-[10px] rounded-full overflow-hidden flex justify-center items-center bg-[#20c7ff] shadow-gray-500 text-gray-700 cursor-pointer shadow-lg fixed bottom-[20px] left-[10px]' onClick={handleLogOut}>
-   <BiLogOutCircle className='w-[25px] h-[25px]'/>
-</div>
-{input.length>0 && <div className='flex absolute top-[250px] bg-[white] w-full h-[500px] overflow-y-auto items-center pt-[20px] flex-col gap-[10px] z-[150] shadow-lg'>
-{searchData?.map((user)=>(
-     <div className='w-[95%] h-[70px] flex items-center gap-[20px]  px-[10px] hover:bg-[#78cae5] border-b-2 border-gray-400 cursor-pointer' onClick={()=>{
-        dispatch(setSelectedUser(user))
-        setInput("")
-        setSearch(false)
-     }
-        }>
-     <div className='relative rounded-full bg-white  flex justify-center items-center '>
-     <div className='w-[60px] h-[60px]   rounded-full overflow-hidden flex justify-center items-center '>
-     <img src={user.image || dp} alt="" className='h-[100%]'/>
-     </div>
-     {onlineUsers?.includes(user._id) &&
-     <span className='w-[12px] h-[12px] rounded-full absolute bottom-[6px] right-[-1px] bg-[#3aff20] shadow-gray-500 shadow-md'></span>}
-     </div>
-     <h1 className='text-gray-800 font-semibold text-[20px]'>{user.name || user.userName}</h1>
-     </div>
-))}
-        </div> }
+    <div className={`w-full lg:w-[30%] h-full flex flex-col overflow-hidden relative bg-[#100e0c] border-r border-[#ffffff10] ${
+      !selectedUser ? "flex" : "hidden lg:flex"
+    }`}>
 
-      <div className='w-full h-[300px] bg-[#20c7ff] rounded-b-[30%] shadow-gray-400 shadow-lg flex flex-col justify-center px-[20px] '>
-    <h1 className='text-white font-bold text-[25px]'>chatly</h1>
-   <div className='w-full flex justify-between items-center'>
-    <h1 className='text-gray-800 font-bold text-[25px]'>Hii , {userData.name || "user"}</h1>
-    <div className='w-[60px] h-[60px] rounded-full overflow-hidden flex justify-center items-center bg-white cursor-pointer shadow-gray-500 shadow-lg' onClick={()=>navigate("/profile")}>
-<img src={userData.image || dp} alt="" className='h-[100%]'/>
-</div>
-   </div>
-   <div className='w-full  flex items-center gap-[20px] overflow-y-auto py-[18px]'>
-    {!search && <div className='w-[60px] h-[60px] mt-[10px] rounded-full overflow-hidden flex justify-center items-center bg-white shadow-gray-500 cursor-pointer shadow-lg' onClick={()=>setSearch(true)}>
-   <IoIosSearch className='w-[25px] h-[25px]'/>
-</div>}
+      {/* HEADER */}
+      <div className="px-6 pt-7 pb-5">
 
-{search && 
-    <form className='w-full h-[60px] bg-white shadow-gray-500 shadow-lg flex items-center gap-[10px] mt-[10px] rounded-full overflow-hidden px-[20px] relative'>
-    <IoIosSearch className='w-[25px] h-[25px]'/>
-    <input type="text" placeholder='search users...' className='w-full h-full p-[10px] text-[17px] outline-none border-0 ' onChange={(e)=>setInput(e.target.value)} value={input}/>
-    <RxCross2 className='w-[25px] h-[25px] cursor-pointer' onClick={()=>setSearch(false)}/>
-     
-    </form>
-    }
-{!search && otherUsers?.map((user)=>(
-    onlineUsers?.includes(user._id) &&
-    <div className='relative rounded-full shadow-gray-500 bg-white shadow-lg flex justify-center items-center mt-[10px] cursor-pointer' onClick={()=>dispatch(setSelectedUser(user))}>
-    <div className='w-[60px] h-[60px]   rounded-full overflow-hidden flex justify-center items-center '>
-    <img src={user.image || dp} alt="" className='h-[100%]'/>
-    </div>
-    <span className='w-[12px] h-[12px] rounded-full absolute bottom-[6px] right-[-1px] bg-[#3aff20] shadow-gray-500 shadow-md'></span>
-    </div>
-))}
- 
-   </div>
+        <div className="flex items-center justify-between mb-7">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-[#c58b55] flex items-center justify-center text-[#17110c] font-bold text-lg">
+                B
+              </div>
+
+              <h1 className="text-[#f4eee7] text-xl font-semibold tracking-tight">
+                blackcoffee
+              </h1>
+            </div>
+
+            <p className="text-[#8e8175] text-xs mt-2 ml-10 tracking-wide">
+              A quieter place to connect.
+            </p>
+          </div>
+
+          <button
+            onClick={() => navigate("/profile")}
+            className="w-11 h-11 rounded-full overflow-hidden border border-[#c58b5540] hover:border-[#c58b55] transition"
+            aria-label="Open profile"
+          >
+            <img
+              src={userData?.image || dp}
+              alt="Profile"
+              className="w-full h-full object-cover"
+            />
+          </button>
+        </div>
+
+        <div className="mb-5">
+          <p className="text-[#8e8175] text-xs uppercase tracking-[2px]">
+            Your space
+          </p>
+
+          <h2 className="text-[#f4eee7] text-2xl font-semibold mt-1">
+            Hello, {userData?.name || "there"}.
+          </h2>
+        </div>
+
+        {/* SEARCH */}
+        <div className="h-12 flex items-center gap-3 px-4 rounded-xl bg-[#1b1815] border border-[#ffffff0d] focus-within:border-[#c58b5570] transition">
+          <IoIosSearch className="text-[#a69a8d] text-xl shrink-0" />
+
+          <input
+            type="text"
+            placeholder="Search people..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            className="w-full h-full bg-transparent text-sm text-[#f4eee7] placeholder:text-[#786e64] outline-none"
+          />
+
+          {input && (
+            <button
+              onClick={() => {
+                setInput('')
+                dispatch(setSearchData([]))
+              }}
+              aria-label="Clear search"
+            >
+              <RxCross2 className="text-[#a69a8d] text-lg" />
+            </button>
+          )}
+        </div>
+
+        {/* SEARCH RESULTS */}
+        {input.trim().length > 0 && (
+          <div className="absolute top-[205px] left-5 right-5 z-[150] max-h-[300px] overflow-y-auto rounded-xl bg-[#211c17] border border-[#ffffff15] shadow-2xl p-2">
+            {searchData?.length > 0 ? (
+              searchData.map(user => (
+                <button
+                  key={user._id}
+                  onClick={() => selectUser(user)}
+                  className="w-full flex items-center gap-3 p-3 rounded-lg text-left hover:bg-[#30251d] transition"
+                >
+                  <img
+                    src={user.image || dp}
+                    alt=""
+                    className="w-10 h-10 rounded-full object-cover"
+                  />
+
+                  <div className="min-w-0">
+                    <p className="text-[#f4eee7] text-sm font-medium truncate">
+                      {user.name || user.userName}
+                    </p>
+
+                    <p className="text-[#8e8175] text-xs mt-1">
+                      {onlineUsers?.includes(user._id) ? "Online" : "Offline"}
+                    </p>
+                  </div>
+                </button>
+              ))
+            ) : (
+              <p className="text-center text-[#8e8175] text-sm py-5">
+                No people found.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* ONLINE USERS */}
+        <div className="mt-7">
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-[#a69a8d] text-xs uppercase tracking-[1.5px]">
+              Around you
+            </p>
+
+            <span className="text-[#8e8175] text-xs">
+              {onlineList.length} online
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4 overflow-x-auto pb-2">
+            {onlineList.map(user => (
+              <button
+                key={user._id}
+                onClick={() => selectUser(user)}
+                className="flex flex-col items-center gap-2 shrink-0"
+                title={user.name || user.userName}
+              >
+                <div className="relative">
+                  <img
+                    src={user.image || dp}
+                    alt=""
+                    className="w-12 h-12 rounded-full object-cover border border-[#c58b5550]"
+                  />
+
+                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#8fbd83] border-2 border-[#100e0c]" />
+                </div>
+
+                <span className="text-[#a69a8d] text-[10px] max-w-14 truncate">
+                  {user.name || user.userName}
+                </span>
+              </button>
+            ))}
+
+            {onlineList.length === 0 && (
+              <p className="text-[#786e64] text-xs">
+                No one's around right now.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className='w-full h-[50%] overflow-auto flex flex-col gap-[20px] items-center mt-[20px]'>
-{otherUsers?.map((user)=>(
-    <div className='w-[95%] h-[60px] flex items-center gap-[20px] shadow-gray-500 bg-white shadow-lg rounded-full hover:bg-[#78cae5] cursor-pointer' onClick={()=>dispatch(setSelectedUser(user))}>
-    <div className='relative rounded-full shadow-gray-500 bg-white shadow-lg flex justify-center items-center mt-[10px]'>
-    <div className='w-[60px] h-[60px]   rounded-full overflow-hidden flex justify-center items-center '>
-    <img src={user.image || dp} alt="" className='h-[100%]'/>
-    </div>
-    {onlineUsers?.includes(user._id) &&
-    <span className='w-[12px] h-[12px] rounded-full absolute bottom-[6px] right-[-1px] bg-[#3aff20] shadow-gray-500 shadow-md'></span>}
-    </div>
-    <h1 className='text-gray-800 font-semibold text-[20px]'>{user.name || user.userName}</h1>
-    </div>
-))}
+      {/* DIVIDER */}
+      <div className="mx-6 border-t border-[#ffffff10]" />
+
+      {/* CONVERSATIONS */}
+      <div className="flex-1 overflow-y-auto px-4 py-5">
+        <div className="flex items-center justify-between px-2 mb-4">
+          <p className="text-[#a69a8d] text-xs uppercase tracking-[1.5px]">
+            Messages
+          </p>
+
+          <span className="text-[#786e64] text-xs">
+            {otherUsers?.length || 0}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          {otherUsers?.map(user => {
+            const isOnline = onlineUsers?.includes(user._id)
+            const isSelected = selectedUser?._id === user._id
+            const unreadCount = user.unreadCount || 0
+
+            return (
+              <button
+                key={user._id}
+                onClick={() => selectUser(user)}
+                className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition ${
+                  isSelected
+                    ? "bg-[#30251d] border border-[#c58b5535]"
+                    : "border border-transparent hover:bg-[#1b1815]"
+                }`}
+              >
+                <div className="relative shrink-0">
+                  <img
+                    src={user.image || dp}
+                    alt=""
+                    className="w-12 h-12 rounded-full object-cover"
+                  />
+
+                  {isOnline && (
+                    <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#8fbd83] border-2 border-[#100e0c]" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className={`text-sm font-medium truncate ${
+                      isSelected ? "text-[#e6b987]" : "text-[#e9e0d7]"
+                    }`}>
+                      {user.name || user.userName}
+                    </p>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isOnline && (
+                        <span className="text-[#8fbd83] text-[10px]">
+                          Online
+                        </span>
+                      )}
+
+                      {unreadCount > 0 && (
+                        <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#c58b55] text-[#17110c] text-[10px] font-bold flex items-center justify-center">
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="text-[#786e64] text-xs mt-1">
+                    {unreadCount > 0
+                      ? `${unreadCount} unread message${unreadCount > 1 ? 's' : ''}`
+                      : isOnline
+                        ? "Available to chat"
+                        : "Start a conversation"}
+                  </p>
+                </div>
+              </button>
+            )
+          })}
+
+          {(!otherUsers || otherUsers.length === 0) && (
+            <p className="text-[#786e64] text-sm text-center py-8">
+              Your conversations will appear here.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* FOOTER */}
+      <div className="px-5 py-4 border-t border-[#ffffff10] flex items-center justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src={userData?.image || dp}
+            alt=""
+            className="w-9 h-9 rounded-full object-cover"
+          />
+
+          <div className="min-w-0">
+            <p className="text-[#e9e0d7] text-sm font-medium truncate">
+              {userData?.name || "User"}
+            </p>
+
+            <p className="text-[#786e64] text-xs">
+              Your account
+            </p>
+          </div>
+        </div>
+
+        <button
+          onClick={handleLogOut}
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-[#a69a8d] hover:text-[#e6b987] hover:bg-[#30251d] transition"
+          title="Logout"
+          aria-label="Logout"
+        >
+          <BiLogOutCircle className="text-xl" />
+        </button>
       </div>
     </div>
   )
