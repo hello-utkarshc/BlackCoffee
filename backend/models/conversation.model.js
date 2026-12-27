@@ -1,26 +1,56 @@
-
 import mongoose from "mongoose";
 
 const conversationSchema = new mongoose.Schema({
-  partcipants: [
-    {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User"
-    }
-  ],
+    type: {
+        type: String,
+        enum: ["private", "group"],
+        default: "private"
+    },
 
-  messages: [
-    {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Message"
-    }
-  ],
+    // Keeping the original spelling preserves existing MongoDB data.
+    partcipants: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        }
+    ],
 
-  unreadCounts: {
-    type: Map,
-    of: Number,
-    default: {}
-  }
+    messages: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Message"
+        }
+    ],
+
+    unreadCounts: {
+        type: Map,
+        of: Number,
+        default: {}
+    },
+
+    // Group-specific fields
+    groupName: {
+        type: String,
+        trim: true,
+        default: ""
+    },
+
+    groupImage: {
+        type: String,
+        default: ""
+    },
+
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+    },
+
+    admins: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        }
+    ]
 
 }, { timestamps: true });
 

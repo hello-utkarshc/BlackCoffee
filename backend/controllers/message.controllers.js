@@ -1,10 +1,9 @@
-
 import uploadOnCloudinary from "../config/cloudinary.js";
 import Conversation from "../models/conversation.model.js";
 import Message from "../models/message.model.js";
 import { getReceiverSocketId, io } from "../socket/socket.js";
 
-// SEND MESSAGE
+// SEND PRIVATE MESSAGE
 export const sendMessage = async (req, res) => {
     try {
         const sender = req.userId;
@@ -18,7 +17,11 @@ export const sendMessage = async (req, res) => {
         }
 
         let conversation = await Conversation.findOne({
-            partcipants: { $all: [sender, receiver] }
+            type: { $ne: "group" },
+            partcipants: {
+                $all: [sender, receiver],
+                $size: 2
+            }
         });
 
         const newMessage = await Message.create({
@@ -69,14 +72,18 @@ export const sendMessage = async (req, res) => {
 };
 
 
-// GET MESSAGES
+// GET PRIVATE MESSAGES
 export const getMessages = async (req, res) => {
     try {
         const sender = req.userId;
         const { receiver } = req.params;
 
         const conversation = await Conversation.findOne({
-            partcipants: { $all: [sender, receiver] }
+            type: { $ne: "group" },
+            partcipants: {
+                $all: [sender, receiver],
+                $size: 2
+            }
         }).populate("messages");
 
         if (conversation) {
@@ -125,7 +132,7 @@ export const getMessages = async (req, res) => {
 };
 
 
-// MARK MESSAGES DELIVERED
+// MARK PRIVATE MESSAGES DELIVERED
 export const markMessagesDelivered = async (req, res) => {
     try {
         const receiver = req.userId;
@@ -135,6 +142,7 @@ export const markMessagesDelivered = async (req, res) => {
             {
                 sender,
                 receiver,
+                conversation: { $exists: false },
                 delivered: false
             },
             {
@@ -163,7 +171,7 @@ export const markMessagesDelivered = async (req, res) => {
 };
 
 
-// MARK MESSAGES READ
+// MARK PRIVATE MESSAGES READ
 export const markMessagesRead = async (req, res) => {
     try {
         const receiver = req.userId;
@@ -173,6 +181,7 @@ export const markMessagesRead = async (req, res) => {
             {
                 sender,
                 receiver,
+                conversation: { $exists: false },
                 read: false
             },
             {
@@ -184,7 +193,11 @@ export const markMessagesRead = async (req, res) => {
         );
 
         const conversation = await Conversation.findOne({
-            partcipants: { $all: [sender, receiver] }
+            type: { $ne: "group" },
+            partcipants: {
+                $all: [sender, receiver],
+                $size: 2
+            }
         });
 
         if (conversation) {
@@ -213,17 +226,20 @@ export const markMessagesRead = async (req, res) => {
 };
 
 
-// DELETE MESSAGE FOR ME
+// DELETE PRIVATE MESSAGE FOR ME
 export const deleteMessageForMe = async (req, res) => {
     try {
         const userId = req.userId;
         const { messageId } = req.params;
 
-        const message = await Message.findById(messageId);
+        const message = await Message.findOne({
+            _id: messageId,
+            conversation: { $exists: false }
+        });
 
         if (!message) {
             return res.status(404).json({
-                message: "Message not found"
+                message: "Private message not found"
             });
         }
 
@@ -268,17 +284,20 @@ export const deleteMessageForMe = async (req, res) => {
 };
 
 
-// DELETE MESSAGE FOR EVERYONE
+// DELETE PRIVATE MESSAGE FOR EVERYONE
 export const deleteMessageForEveryone = async (req, res) => {
     try {
         const userId = req.userId;
         const { messageId } = req.params;
 
-        const message = await Message.findById(messageId);
+        const message = await Message.findOne({
+            _id: messageId,
+            conversation: { $exists: false }
+        });
 
         if (!message) {
             return res.status(404).json({
-                message: "Message not found"
+                message: "Private message not found"
             });
         }
 

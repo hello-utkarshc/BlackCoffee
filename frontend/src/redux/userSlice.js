@@ -1,4 +1,3 @@
-
 import { createSlice } from "@reduxjs/toolkit";
 
 const userSlice = createSlice({
@@ -8,6 +7,11 @@ const userSlice = createSlice({
     userData: null,
     otherUsers: null,
     selectedUser: null,
+
+    // Group chat state
+    groups: [],
+    selectedGroup: null,
+
     socket: null,
     onlineUsers: null,
     searchData: null
@@ -24,6 +28,38 @@ const userSlice = createSlice({
 
     setSelectedUser: (state, action) => {
       state.selectedUser = action.payload;
+
+      if (action.payload) {
+        state.selectedGroup = null;
+      }
+    },
+
+    setGroups: (state, action) => {
+      state.groups = action.payload || [];
+    },
+
+    setSelectedGroup: (state, action) => {
+      state.selectedGroup = action.payload;
+
+      if (action.payload) {
+        state.selectedUser = null;
+      }
+    },
+
+    updateGroupUnreadCount: (state, action) => {
+      const { groupId, count } = action.payload;
+
+      state.groups = state.groups.map(group =>
+        String(group._id) === String(groupId)
+          ? {
+              ...group,
+              unreadCounts: {
+                ...(group.unreadCounts || {}),
+                [String(state.userData?._id)]: count
+              }
+            }
+          : group
+      );
     },
 
     setSocket: (state, action) => {
@@ -56,6 +92,9 @@ export const {
   setUserData,
   setOtherUsers,
   setSelectedUser,
+  setGroups,
+  setSelectedGroup,
+  updateGroupUnreadCount,
   setSocket,
   setOnlineUsers,
   setSearchData,

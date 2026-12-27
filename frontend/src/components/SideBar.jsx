@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import dp from "../assets/dp.webp"
+import GroupSection from "./GroupSection"
 import { IoIosSearch } from "react-icons/io"
 import { RxCross2 } from "react-icons/rx"
 import { BiLogOutCircle } from "react-icons/bi"
@@ -9,6 +10,8 @@ import { serverUrl } from '../main'
 import axios from 'axios'
 import {
   setOtherUsers,
+  setGroups,
+  setSelectedGroup,
   setSearchData,
   setSelectedUser,
   setUserData,
@@ -21,6 +24,7 @@ function SideBar() {
     userData,
     otherUsers,
     selectedUser,
+    selectedGroup,
     onlineUsers,
     searchData,
     socket
@@ -40,6 +44,8 @@ function SideBar() {
       dispatch(setUserData(null))
       dispatch(setOtherUsers(null))
       dispatch(setSelectedUser(null))
+      dispatch(setGroups([]))
+      dispatch(setSelectedGroup(null))
 
       navigate("/login")
     } catch (error) {
@@ -148,7 +154,7 @@ function SideBar() {
 
   return (
     <div className={`w-full lg:w-[30%] h-full flex flex-col overflow-hidden relative bg-[#100e0c] border-r border-[#ffffff10] ${
-      !selectedUser ? "flex" : "hidden lg:flex"
+      !selectedUser && !selectedGroup ? "flex" : "hidden lg:flex"
     }`}>
 
       {/* HEADER */}
@@ -304,6 +310,7 @@ function SideBar() {
 
       {/* CONVERSATIONS */}
       <div className="flex-1 overflow-y-auto px-4 py-5">
+        <GroupSection />
         <div className="flex items-center justify-between px-2 mb-4">
           <p className="text-[#a69a8d] text-xs uppercase tracking-[1.5px]">
             Messages

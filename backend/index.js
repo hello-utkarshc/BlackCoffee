@@ -2,6 +2,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import path from "path";
+import groupRouter from "./routes/group.routes.js";
 import { fileURLToPath } from "url";
 import connectDb from "./config/db.js";
 import authRouter from "./routes/auth.routes.js";
@@ -30,6 +31,7 @@ app.use(cookieParser());
 // API routes
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
+app.use("/api/group", groupRouter);
 app.use("/api/message", messageRouter);
 
 // Serve React production build

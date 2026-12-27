@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const messageSchema = new mongoose.Schema({
@@ -8,10 +7,16 @@ const messageSchema = new mongoose.Schema({
         required: true
     },
 
+    // Used by private messages. Group messages use conversation.
     receiver: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
-        required: true
+        required: false
+    },
+
+    conversation: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Conversation"
     },
 
     message: {
@@ -24,6 +29,7 @@ const messageSchema = new mongoose.Schema({
         default: ""
     },
 
+    // Existing private-message receipts
     delivered: {
         type: Boolean,
         default: false
@@ -33,6 +39,17 @@ const messageSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+
+    // Group-message receipts
+    deliveredTo: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+    }],
+
+    readBy: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+    }],
 
     deletedFor: [{
         type: mongoose.Schema.Types.ObjectId,

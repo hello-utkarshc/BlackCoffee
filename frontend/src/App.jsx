@@ -19,11 +19,9 @@ function App() {
 
   useEffect(()=>{
     if(userData){
-      const socketio=io(`${serverUrl}`,{
-        query:{
-          userId:userData?._id
-        }
-        })
+      const socketio = io(`${serverUrl}`, {
+    withCredentials: true
+});
         dispatch(setSocket(socketio))
         
         socketio.on("getOnlineUsers",(users)=>{
