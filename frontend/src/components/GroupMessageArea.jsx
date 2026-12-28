@@ -15,6 +15,7 @@ import { serverUrl } from "../main";
 
 import {
     setSelectedGroup,
+    setGroups,
     updateGroupUnreadCount
 } from "../redux/userSlice";
 
@@ -58,10 +59,11 @@ function GroupMessageArea() {
     const dispatch = useDispatch();
 
     const {
-        selectedGroup,
-        userData,
-        socket
-    } = useSelector(state => state.user);
+    selectedGroup,
+    userData,
+    socket,
+    groups
+} = useSelector(state => state.user);
 
     const { messages } = useSelector(state => state.message);
 
@@ -72,10 +74,61 @@ function GroupMessageArea() {
     const [sending, setSending] = useState(false);
     const [activeMenuId, setActiveMenuId] = useState(null);
     const [deletingMessageId, setDeletingMessageId] = useState(null);
+    const [deletingGroup, setDeletingGroup] = useState(false);
 
     const bottomRef = useRef(null);
     const imageRef = useRef(null);
+
     const selectedGroupId = selectedGroup?._id;
+
+    const isGroupCreator =
+        String(selectedGroup?.createdBy?._id || selectedGroup?.createdBy) ===
+        String(userData?._id);
+
+    // PERMANENTLY DELETE GROUP — CREATOR ONLY
+    const handleDeleteGroup = async () => {
+        if (!selectedGroupId || !isGroupCreator || deletingGroup) return;
+
+        const confirmed = window.confirm(
+            `Permanently delete "${selectedGroup.groupName}"?\n\nAll group messages will be deleted. This action cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setDeletingGroup(true);
+
+            await axios.delete(
+                `${serverUrl}/api/group/${selectedGroupId}`,
+                { withCredentials: true }
+            );
+
+            dispatch(setGroups(
+    groups.filter(group =>
+        String(group._id) !== String(selectedGroupId)
+    )
+));
+
+dispatch(setSelectedGroup(null));
+dispatch(setMessages(null));
+
+setActiveMenuId(null);
+
+        } catch (error) {
+            console.error(
+                "Delete group error:",
+                error.response?.data || error
+            );
+
+            alert(
+                error.response?.data?.message ||
+                "Failed to delete group. Please try again."
+            );
+
+        } finally {
+            setDeletingGroup(false);
+        }
+    };
 
     // FETCH GROUP MESSAGES
     useEffect(() => {
@@ -202,6 +255,7 @@ function GroupMessageArea() {
         e.target.value = "";
     };
 
+    // SEND GROUP MESSAGE
     const handleSendMessage = async (e) => {
         e?.preventDefault();
 
@@ -228,8 +282,6 @@ function GroupMessageArea() {
                 { withCredentials: true }
             );
 
-            // Backend excludes the sender from the socket broadcast.
-            // Therefore, add the returned message here.
             dispatch(addMessage(result.data));
 
             setInput("");
@@ -257,6 +309,7 @@ function GroupMessageArea() {
         }
     };
 
+    // DELETE MESSAGE FOR ME
     const handleDeleteForMe = async (messageId) => {
         if (!selectedGroupId) return;
 
@@ -291,6 +344,7 @@ function GroupMessageArea() {
         }
     };
 
+    // DELETE MESSAGE FOR EVERYONE
     const handleDeleteForEveryone = async (messageId) => {
         if (!selectedGroupId) return;
 
@@ -371,6 +425,7 @@ function GroupMessageArea() {
                     </p>
                 </div>
 
+                {/* GROUP MENU */}
                 <div className="relative">
                     <button
                         type="button"
@@ -383,7 +438,10 @@ function GroupMessageArea() {
                     </button>
 
                     {activeMenuId === "group-info" && (
-                        <div className="absolute right-0 top-10 z-50 w-56 rounded-xl bg-[#211c17] border border-[#ffffff15] shadow-xl p-3">
+                        <div
+                            onClick={e => e.stopPropagation()}
+                            className="absolute right-0 top-10 z-50 w-56 rounded-xl bg-[#211c17] border border-[#ffffff15] shadow-xl p-3"
+                        >
                             <p className="text-[#e6b987] text-sm font-semibold mb-3">
                                 Group members
                             </p>
@@ -405,7 +463,8 @@ function GroupMessageArea() {
                                                 {member.name || member.userName}
                                             </p>
 
-                                            {String(member._id) === String(selectedGroup.createdBy?._id) && (
+                                            {String(member._id) ===
+                                                String(selectedGroup.createdBy?._id || selectedGroup.createdBy) && (
                                                 <p className="text-[#c58b55] text-[10px]">
                                                     Group creator
                                                 </p>
@@ -414,6 +473,22 @@ function GroupMessageArea() {
                                     </div>
                                 ))}
                             </div>
+
+                            {/* CREATOR-ONLY DELETE OPTION */}
+                            {isGroupCreator && (
+                                <div className="border-t border-[#ffffff15] mt-3 pt-3">
+                                    <button
+                                        type="button"
+                                        disabled={deletingGroup}
+                                        onClick={handleDeleteGroup}
+                                        className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-red-400 hover:bg-red-500/10 transition-colors text-sm disabled:opacity-50"
+                                    >
+                                        {deletingGroup
+                                            ? "Deleting group..."
+                                            : "Delete Group"}
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
@@ -501,10 +576,10 @@ function GroupMessageArea() {
                                         )}
 
                                         <div className={`relative rounded-2xl px-3 py-2.5 ${
-    isOwnMessage
-        ? "bg-[#63452e] text-[#fff3e7] rounded-br-sm"
-        : "bg-[#211c17] text-[#e9e0d7] rounded-bl-sm"
-}`}>
+                                            isOwnMessage
+                                                ? "bg-[#63452e] text-[#fff3e7] rounded-br-sm"
+                                                : "bg-[#211c17] text-[#e9e0d7] rounded-bl-sm"
+                                        }`}>
                                             {message.deletedForEveryone ? (
                                                 <p className="text-xs italic text-[#b6a99d]">
                                                     This message was deleted.
@@ -560,8 +635,8 @@ function GroupMessageArea() {
                                                 <div
                                                     onClick={e => e.stopPropagation()}
                                                     className={`absolute ${
-    isOwnMessage ? "right-0" : "left-0"
-} top-full mt-2 z-[200] min-w-44 rounded-xl bg-[#17130f] border border-[#ffffff15] shadow-xl p-1`}
+                                                        isOwnMessage ? "right-0" : "left-0"
+                                                    } top-full mt-2 z-[200] min-w-44 rounded-xl bg-[#17130f] border border-[#ffffff15] shadow-xl p-1`}
                                                 >
                                                     {isOwnMessage && !message.deletedForEveryone && (
                                                         <button

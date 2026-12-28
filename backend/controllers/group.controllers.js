@@ -932,3 +932,76 @@ export const getGroupDetails = async (req, res) => {
         });
     }
 };
+
+// PERMANENTLY DELETE GROUP — CREATOR ONLY
+
+export const deleteGroup = async (req, res) => {
+    let session;
+
+    try {
+        const { groupId } = req.params;
+
+        if (!validId(groupId)) {
+            return res.status(400).json({
+                message: "Invalid group ID"
+            });
+        }
+
+        const group = await Conversation.findOne({
+            _id: groupId,
+            type: "group"
+        });
+
+        if (!group) {
+            return res.status(404).json({
+                message: "Group not found"
+            });
+        }
+
+        // Only the original group creator can permanently delete it.
+        if (String(group.createdBy) !== String(req.userId)) {
+            return res.status(403).json({
+                message: "Only the group creator can delete this group"
+            });
+        }
+
+        // Preserve participants for socket notifications.
+        const groupIdString = String(group._id);
+
+        session = await mongoose.startSession();
+
+        await session.withTransaction(async () => {
+            await Message.deleteMany({
+                conversation: group._id
+            }).session(session);
+
+            await Conversation.deleteOne({
+                _id: group._id,
+                type: "group",
+                createdBy: req.userId
+            }).session(session);
+        });
+
+        // Notify all group members after successful deletion.
+        notifyMembers(group, "groupRemoved", {
+            groupId: groupIdString
+        });
+
+        return res.status(200).json({
+            message: "Group permanently deleted",
+            groupId: groupIdString
+        });
+
+    } catch (error) {
+        console.error("Permanent group deletion error:", error);
+
+        return res.status(500).json({
+            message: "Failed to delete group"
+        });
+
+    } finally {
+        if (session) {
+            await session.endSession();
+        }
+    }
+};

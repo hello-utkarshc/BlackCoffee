@@ -17,7 +17,8 @@ import {
     demoteGroupAdmin,
     deleteGroupMessageForMe,
     deleteGroupMessageForEveryone,
-    getGroupDetails
+    getGroupDetails,
+    deleteGroup
 } from "../controllers/group.controllers.js";
 
 const groupRouter = express.Router();
@@ -120,6 +121,13 @@ groupRouter.delete(
     "/:groupId/messages/:messageId/everyone",
     isAuth,
     deleteGroupMessageForEveryone
+);
+// Permanent group deletion — creator only
+
+groupRouter.delete(
+    "/:groupId",
+    isAuth,
+    deleteGroup
 );
 
 export default groupRouter;
