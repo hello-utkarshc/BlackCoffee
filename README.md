@@ -144,5 +144,3 @@ Configure the required environment variables in your deployment environment.
 ## Author
 
 **Utkarsh Chaubey**
-
-B.Tech Information Technology
